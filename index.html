@@ -40,6 +40,10 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#081028;
 
 /* ---------- layer 2: the one sun ---------- */
 #sunLayer{position:absolute;overflow:hidden;pointer-events:none;}
+#gaps div{position:absolute;background:#081028;pointer-events:none;}
+.moon{-webkit-transform:rotate(20deg);transform:rotate(20deg);}
+.warrow{position:absolute;z-index:12;cursor:pointer;display:none;
+  -webkit-filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));}
 #bigSun{position:absolute;display:none;}
 
 /* ---------- layer 3: activities ---------- */
@@ -48,7 +52,8 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#081028;
 .hline{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.13);}
 .qline{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.07);}
 .noon{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:rgba(0,0,0,.5);}
-.dim{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(10,14,30,.55);z-index:7;}
+.dim{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(10,14,30,.55);pointer-events:none;}
+.col.pastday .ev{opacity:.5;}
 
 .ev{position:absolute;border-radius:10px;border:2px solid #fff;background:rgba(255,255,255,.3);overflow:hidden;cursor:pointer;
   box-shadow:0 1px 5px rgba(0,0,0,.3);z-index:3;}
@@ -63,7 +68,6 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#081028;
 .ev.done{background:rgba(255,255,255,.15);}
 .ev.done .pic,.ev.done .only,.ev.done .lbl{opacity:.4;}
 .ev.done:after{content:"\2713";position:absolute;top:0;right:4px;color:#2e9d3a;font-size:20px;font-weight:bold;text-shadow:0 0 3px #fff,0 0 3px #fff;}
-.ev.now{border-color:#ff2d2d;z-index:6;box-shadow:0 0 0 3px rgba(255,45,45,.45),0 0 20px rgba(255,45,45,.9);}
 .ev.ghost{opacity:.55;border-style:dashed;}
 .nowline{position:absolute;left:0;right:0;height:5px;margin-top:-2px;background:#ff2020;z-index:8;
   box-shadow:0 0 8px rgba(255,0,0,.9);display:none;}
@@ -156,7 +160,10 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   <div id="gutter"></div>
   <div id="skies"></div>
   <div id="sunLayer"><div id="bigSun"></div></div>
+  <div id="gaps"></div>
   <div id="cols"></div>
+  <div id="arrowNext" class="warrow"></div>
+  <div id="arrowBack" class="warrow"></div>
   <div id="empty">No pictures yet.<br><br><b>Press and hold</b> the &#9998; button in the bottom corner to start adding activities.</div>
   <div id="lockBtn">&#9998;</div>
   <div id="hint">Hold to edit</div>
@@ -566,9 +573,9 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   function render() {
     if (!ready) return;
     var W = window.innerWidth, H = window.innerHeight;
-    var now = new Date(), todayKey = ymd(now), tomorrowKey = ymd(addDays(now, 1));
+    var now = new Date(), todayKey = ymd(now), tomorrowKey = ymd(addDays(now, 1)), yesterdayKey = ymd(addDays(now, -1));
     // "next week" chosen in edit mode stays on screen until midnight
-    if (!editing && weekOffset !== 0 && offsetSetOn !== todayKey) weekOffset = 0;
+    if (!editing && !kidNav && weekOffset !== 0 && offsetSetOn !== todayKey) weekOffset = 0;
 
     var gutterW = settings.showTimes ? 46 : 6;
     var bottomPad = editing ? 58 : 6;
@@ -592,18 +599,19 @@ input[type=range]{width:100%;margin:6px 0 10px;}
     var unit = (colsW - gap * (days.length - 1)) / wsum;
     lastNormalW = unit; lastPpm = ppm;
 
-    // the sun's own layer spans every day column, from the bottom of the sunrise colours
-    // down to the yellow part of the sunset band (anything outside is hidden)
+    // the sun's own layer spans every day column, from the top of the page down to the
+    // yellow part of the sunset band (below that it has set and is hidden)
     var stToday = sunTimes(dayStart(now), settings.lat, settings.lon);
-    var clipTop = clamp((stToday.rise + 55 - t0) * ppm, 0, bodyH);
     var clipBot = clamp((stToday.set - 18 - t0) * ppm, 0, bodyH);
     var sl = $('sunLayer');
-    sl.style.left = gutterW + 'px'; sl.style.top = (bodyTop + clipTop) + 'px';
-    sl.style.width = colsW + 'px'; sl.style.height = Math.max(0, clipBot - clipTop) + 'px';
-    var sunR = 45 * ppm, rayL = 120 * ppm;           // sun 1.5 hours across, rays about 2 hours long
+    sl.style.left = gutterW + 'px'; sl.style.top = bodyTop + 'px';
+    sl.style.width = colsW + 'px'; sl.style.height = clipBot + 'px';
+    var sunR = 45 * ppm, rayL = 150 * ppm;           // sun 1.5 hours across, rays about 2.5 hours long
+    var bandMid = ((stToday.dawn + stToday.rise + 55) / 2 - t0) * ppm;   // middle of the sunrise colours
     var bs = $('bigSun');
     bs.innerHTML = sunSVG(sunR, rayL);
-    sunInfo = { st: stToday, w: colsW, h: Math.max(0, clipBot - clipTop), r: sunR, size: bs.firstChild ? +bs.firstChild.getAttribute('width') : 0 };
+    sunInfo = { st: stToday, w: colsW, h: clipBot, top: bandMid, r: sunR, size: bs.firstChild ? +bs.firstChild.getAttribute('width') : 0 };
+    var gapsEl = $('gaps'); gapsEl.innerHTML = '';
 
     if (settings.showTimes) {
       for (var hh = settings.startHour; hh <= settings.endHour; hh++) {
@@ -625,14 +633,15 @@ input[type=range]{width:100%;margin:6px 0 10px;}
       hd.style.left = x + 'px'; hd.style.top = '4px'; hd.style.width = cw + 'px'; hd.style.height = (HEADER_H - 4) + 'px';
       var dn = el('div', 'dname', hd); dn.textContent = cw > 95 ? DAY_NAMES[day.getDay()] : DAY_SHORT[day.getDay()];
       var sub = el('div', 'dsub', hd);
-      sub.textContent = isToday ? 'Today' : (key === tomorrowKey ? 'Tomorrow' : MONTHS[day.getMonth()] + ' ' + day.getDate());
+      sub.textContent = isToday ? 'Today' : (key === tomorrowKey ? 'Tomorrow' : (key === yesterdayKey ? 'Yesterday' : MONTHS[day.getMonth()] + ' ' + day.getDate()));
       var bar = el('div', 'bar', hd); bar.style.background = DAY_COLORS[day.getDay()];
-      hd.onclick = (function (d, k) {
+      var sayDay = (function (d, k) {
         return function () {
-          var extra = k === todayKey ? '. Today' : (k === tomorrowKey ? '. Tomorrow' : '');
+          var extra = k === todayKey ? '. Today' : (k === tomorrowKey ? '. Tomorrow' : (k === yesterdayKey ? '. Yesterday' : ''));
           say(DAY_NAMES[d.getDay()] + extra);
         };
       })(day, key);
+      hd.onclick = sayDay;
 
       // ----- layer 1: sky -----
       var sky = el('div', 'sky', skies);
@@ -660,22 +669,28 @@ input[type=range]{width:100%;margin:6px 0 10px;}
       if (ghosts.length) placeEvents(col, ghosts, info, cw);   // edit mode only: faded routines, laid out on their own
       placeEvents(col, regular, info, cw);
       if (isToday) drawMoon(sky, st, t0, ppm, cw, bodyH, now);
-      if (isPast && !editing) el('div', 'dim', col);
+      if (isPast && !editing) { el('div', 'dim', sky); col.className += ' pastday'; }
       info.nowEl = el('div', 'nowline', col);
 
-      col.onclick = (function (inf) {
+      col.onclick = (function (inf, sd) {
         return function (e) {
-          if (!editing) return;
+          if (!editing) { sd(); return; }
           var r = inf.el.getBoundingClientRect();
           var mm = inf.t0 + ((e.clientY || 0) - r.top) / inf.ppm;
           mm = clamp(Math.floor(mm / 15) * 15, 0, 1425);
           openEditor(null, inf.day, mm);
         };
-      })(info);
+      })(info, sayDay);
 
       colInfo.push(info);
+      // dark divider after this column, drawn over the sun
+      if (c < days.length - 1) {
+        var gp = el('div', '', gapsEl);
+        gp.style.left = (x + cw) + 'px'; gp.style.top = bodyTop + 'px'; gp.style.width = gap + 'px'; gp.style.height = bodyH + 'px';
+      }
       x += cw + gap;
     }
+    placeArrows(gutterW, bodyTop, colsW, t0, t1, ppm);
 
     $('empty').style.display = (!events.length && !editing) ? 'block' : 'none';
     $('editBar').style.display = editing ? 'block' : 'none';
@@ -709,12 +724,8 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   function drawMoon(sky, st, t0, ppm, cw, h, now) {
     var size = Math.round(Math.min(120 * ppm, cw - 12));
     var tonight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 21, 0, 0);
-    var ny0 = clamp((st.dusk - t0) * ppm, 0, h);          // where tonight's dark sky starts
-    var nh = h - ny0;
-    var top, left;
-    if (nh < size + 8) top = h - size - 6;                 // summer: no dark sky on screen, use the bottom corner
-    else top = clamp(ny0 + nh * 0.75 - size / 2, ny0 + nh / 2, h - size - 6);
-    left = clamp(cw * 0.75 - size / 2, cw / 2, cw - size - 6);
+    var margin = 15 * ppm;                                 // 15 minutes of space from the bottom and right edge
+    var top = h - size - margin, left = cw - size - margin;
     if (left < 4) left = 4;
     var mn = el('div', 'moon', sky);
     mn.style.top = top + 'px'; mn.style.left = left + 'px';
@@ -838,43 +849,91 @@ input[type=range]{width:100%;margin:6px 0 10px;}
     moveSun(m);
   }
 
-  // the one sun, drawn once per layout: a disc with a soft glow and rays that fade toward their tips
+  // the one sun: a smiling face with a soft glow, and separate rounded rays (long and short in turn)
+  // that fade toward their tips
   function sunSVG(r, L) {
-    var R = r + L, S = Math.ceil(2 * R + 4), c = S / 2, n = 16, base = Math.max(5, r * 0.28);
+    var R = r + L, S = Math.ceil(2 * R + 8), c = S / 2, n = 16;
+    var gap0 = r * 0.22, w = Math.max(4, r * 0.2);
     var f = function (v) { return v.toFixed(1); };
     var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + S + '" height="' + S + '">' +
-      '<defs><radialGradient id="sunRay" cx="' + c + '" cy="' + c + '" r="' + f(R) + '" gradientUnits="userSpaceOnUse">' +
-      '<stop offset="' + (r / R).toFixed(3) + '" stop-color="#ffd54a" stop-opacity="0.9"/>' +
-      '<stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></radialGradient>' +
-      '<radialGradient id="sunGlow" cx="' + c + '" cy="' + c + '" r="' + f(r * 1.7) + '" gradientUnits="userSpaceOnUse">' +
-      '<stop offset="0.55" stop-color="#fff3a0" stop-opacity="0.75"/><stop offset="1" stop-color="#fff3a0" stop-opacity="0"/></radialGradient></defs>';
+      '<defs><radialGradient id="sunRay" cx="' + f(c) + '" cy="' + f(c) + '" r="' + f(R) + '" gradientUnits="userSpaceOnUse">' +
+      '<stop offset="' + ((r + gap0) / R).toFixed(3) + '" stop-color="#ffd21f" stop-opacity="1"/>' +
+      '<stop offset="1" stop-color="#ffd21f" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="sunGlow" cx="' + f(c) + '" cy="' + f(c) + '" r="' + f(r * 1.75) + '" gradientUnits="userSpaceOnUse">' +
+      '<stop offset="0.55" stop-color="#fff3a0" stop-opacity="0.8"/><stop offset="1" stop-color="#fff3a0" stop-opacity="0"/></radialGradient></defs>';
+    s += '<circle cx="' + f(c) + '" cy="' + f(c) + '" r="' + f(r * 1.75) + '" fill="url(#sunGlow)"/>';
     for (var k = 0; k < n; k++) {
-      var a = k * 2 * Math.PI / n, len = (k % 2 === 0) ? R : r + L * 0.7;    // long and short rays alternate
-      var px = Math.cos(a + Math.PI / 2) * base / 2, py = Math.sin(a + Math.PI / 2) * base / 2;
-      var bx = c + Math.cos(a) * r * 0.92, by = c + Math.sin(a) * r * 0.92;
-      var tx = c + Math.cos(a) * len, ty = c + Math.sin(a) * len;
-      s += '<polygon points="' + f(bx + px) + ',' + f(by + py) + ' ' + f(tx) + ',' + f(ty) + ' ' + f(bx - px) + ',' + f(by - py) + '" fill="url(#sunRay)"/>';
+      var a = k * 2 * Math.PI / n - Math.PI / 2;
+      var len = (k % 2 === 0) ? L : L * 0.6;
+      var x1 = c + Math.cos(a) * (r + gap0), y1 = c + Math.sin(a) * (r + gap0);
+      var x2 = c + Math.cos(a) * (r + gap0 + len - w / 2), y2 = c + Math.sin(a) * (r + gap0 + len - w / 2);
+      s += '<line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="url(#sunRay)" stroke-width="' + f(w) + '" stroke-linecap="round"/>';
     }
-    s += '<circle cx="' + c + '" cy="' + c + '" r="' + f(r * 1.7) + '" fill="url(#sunGlow)"/>' +
-      '<circle cx="' + c + '" cy="' + c + '" r="' + f(r) + '" fill="#ffe066"/></svg>';
+    // face
+    var ex = r * 0.34, ey = r * 0.12, er = r * 0.17, lw = Math.max(1.5, r * 0.07);
+    s += '<circle cx="' + f(c) + '" cy="' + f(c) + '" r="' + f(r) + '" fill="#ffd21f"/>' +
+      // closed happy eyes (little upside-down U's)
+      '<path d="M' + f(c - ex - er) + ' ' + f(c - ey) + ' Q' + f(c - ex) + ' ' + f(c - ey - er * 1.3) + ' ' + f(c - ex + er) + ' ' + f(c - ey) + '" fill="none" stroke="#2b2100" stroke-width="' + f(lw) + '" stroke-linecap="round"/>' +
+      '<path d="M' + f(c + ex - er) + ' ' + f(c - ey) + ' Q' + f(c + ex) + ' ' + f(c - ey - er * 1.3) + ' ' + f(c + ex + er) + ' ' + f(c - ey) + '" fill="none" stroke="#2b2100" stroke-width="' + f(lw) + '" stroke-linecap="round"/>' +
+      // rosy cheeks
+      '<ellipse cx="' + f(c - r * 0.5) + '" cy="' + f(c + r * 0.12) + '" rx="' + f(r * 0.14) + '" ry="' + f(r * 0.09) + '" fill="#f28b82" opacity="0.85"/>' +
+      '<ellipse cx="' + f(c + r * 0.5) + '" cy="' + f(c + r * 0.12) + '" rx="' + f(r * 0.14) + '" ry="' + f(r * 0.09) + '" fill="#f28b82" opacity="0.85"/>' +
+      // smile
+      '<path d="M' + f(c - r * 0.2) + ' ' + f(c + r * 0.2) + ' Q' + f(c) + ' ' + f(c + r * 0.42) + ' ' + f(c + r * 0.2) + ' ' + f(c + r * 0.2) + '" fill="none" stroke="#2b2100" stroke-width="' + f(lw) + '" stroke-linecap="round"/>' +
+      '</svg>';
     return s;
   }
 
-  // the sun rises half-hidden at the far left, climbs until its top touches the sunrise colours, sets at the far right
+  // the sun rises half-hidden at the far left, climbs until its top edge reaches the middle of the
+  // sunrise colours at midday, and sets at the far right
   function moveSun(m) {
     var sun = $('bigSun');
     if (!sunInfo || !sunInfo.size || sunInfo.h <= 0) { sun.style.display = 'none'; return; }
     var st = sunInfo.st, r = sunInfo.r, S = sunInfo.size;
     if (m < st.rise || m > st.set) { sun.style.display = 'none'; return; }
     var f = (m - st.rise) / (st.set - st.rise);
-    var yBottom = sunInfo.h;                       // the horizon (yellow sunset band)
-    var yTop = Math.min(r + 2, yBottom);           // highest point: top of the sun touches the sunrise colours
+    var yBottom = sunInfo.h;                               // the horizon (yellow sunset band)
+    var yTop = Math.min(sunInfo.top + r, yBottom);         // centre when the top edge is mid-sunrise-colours
     var cx = r + f * (sunInfo.w - 2 * r);
     var cy = yBottom - (yBottom - yTop) * Math.sin(Math.PI * f);
     sun.style.left = (cx - S / 2) + 'px';
     sun.style.top = (cy - S / 2) + 'px';
     sun.style.display = 'block';
   }
+
+  /* =========================================================
+     Week arrows for the kids: this week <-> next week, back by itself after a minute
+     ========================================================= */
+  var kidNav = false, lastTouch = Date.now();
+  function arrowSVG(w, h, left) {
+    var t = h / 6, hw = h * 0.58;     // half the shaft thickness (shaft = 1/3 of the height), arrow-head length
+    var pts = [[0, h / 2 - t], [w - hw, h / 2 - t], [w - hw, 0], [w, h / 2], [w - hw, h], [w - hw, h / 2 + t], [0, h / 2 + t]];
+    var p = [];
+    for (var i = 0; i < pts.length; i++) p.push(((left ? w - pts[i][0] : pts[i][0]) + 4).toFixed(1) + ',' + (pts[i][1] + 4).toFixed(1));
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + (w + 8) + '" height="' + (h + 8) + '">' +
+      '<defs><linearGradient id="arG' + (left ? 'L' : 'R') + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e6ea"/></linearGradient></defs>' +
+      '<polygon points="' + p.join(' ') + '" fill="url(#arG' + (left ? 'L' : 'R') + ')" stroke="url(#arG' + (left ? 'L' : 'R') + ')" stroke-width="7" stroke-linejoin="round"/></svg>';
+  }
+  function placeArrows(gutterW, bodyTop, colsW, t0, t1, ppm) {
+    var nx = $('arrowNext'), bk = $('arrowBack');
+    if (editing) { nx.style.display = 'none'; bk.style.display = 'none'; return; }
+    var h = Math.round(Math.max(30, 60 * ppm - 8)), w = Math.round(h * 1.8);
+    var top = bodyTop + clamp((19 * 60 - t0) * ppm + 4, 4, (t1 - t0) * ppm - h - 12);
+    nx.innerHTML = arrowSVG(w, h, false); bk.innerHTML = arrowSVG(w, h, true);
+    nx.style.top = bk.style.top = (top - 4) + 'px';
+    nx.style.left = (gutterW + colsW - w - 8 - 10) + 'px';
+    bk.style.left = (gutterW + 10 - 4) + 'px';
+    nx.style.display = weekOffset === 0 ? 'block' : 'none';
+    bk.style.display = weekOffset !== 0 ? 'block' : 'none';
+  }
+  $('arrowNext').onclick = function () { lastTouch = Date.now(); weekOffset = 1; kidNav = true; say('Next week!'); render(); };
+  $('arrowBack').onclick = function () { lastTouch = Date.now(); weekOffset = 0; kidNav = false; say('This week!'); render(); };
+  document.addEventListener('touchstart', function () { lastTouch = Date.now(); }, true);
+  document.addEventListener('mousedown', function () { lastTouch = Date.now(); }, true);
+  setInterval(function () {
+    if (ready && kidNav && !editing && weekOffset !== 0 && Date.now() - lastTouch > 60000) { weekOffset = 0; kidNav = false; render(); }
+  }, 5000);
 
   /* =========================================================
      Talking + big picture view (for the kids)
@@ -946,7 +1005,7 @@ input[type=range]{width:100%;margin:6px 0 10px;}
     btn.addEventListener('mouseup', end, false);
   })();
   function enterEdit() { editing = true; render(); }
-  $('doneBtn').onclick = function () { editing = false; offsetSetOn = ymd(new Date()); render(); };
+  $('doneBtn').onclick = function () { editing = false; kidNav = false; offsetSetOn = ymd(new Date()); render(); };
   $('prevWk').onclick = function () { weekOffset--; render(); };
   $('nextWk').onclick = function () { weekOffset++; render(); };
   $('thisWk').onclick = function () { weekOffset = 0; render(); };
