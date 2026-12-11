@@ -10,7 +10,7 @@
 <title>Our Week</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:rgba(0,0,0,0);}
-html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#081028;
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#081028;touch-action:manipulation;
   font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;}
 #app{position:absolute;top:0;left:0;right:0;bottom:0;}
@@ -1540,6 +1540,34 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   /* =========================================================
      Start up
      ========================================================= */
+  /* ---------- no zooming (old iPads ignore the page's "don't zoom" setting) ---------- */
+  function inOverlay(n) {
+    while (n && n !== document.body) { if (n.className && typeof n.className === 'string' && n.className.indexOf('overlay') >= 0) return true; n = n.parentNode; }
+    return false;
+  }
+  function noZoom(e) { e.preventDefault(); }
+  document.addEventListener('gesturestart', noZoom, false);     // pinch (Safari)
+  document.addEventListener('gesturechange', noZoom, false);
+  document.addEventListener('gestureend', noZoom, false);
+  document.addEventListener('touchmove', function (e) {          // two-finger pinch, other browsers
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  // a second tap right after the first would zoom: stop the zoom but still deliver the tap
+  var lastTouchEnd = 0;
+  document.addEventListener('touchend', function (e) {
+    var now = Date.now();
+    if (now - lastTouchEnd < 350 && !inOverlay(e.target) && e.changedTouches && e.changedTouches.length) {
+      e.preventDefault();
+      var t = e.changedTouches[0];
+      try {
+        var ce = document.createEvent('MouseEvents');
+        ce.initMouseEvent('click', true, true, window, 1, t.screenX, t.screenY, t.clientX, t.clientY, false, false, false, false, 0, null);
+        e.target.dispatchEvent(ce);
+      } catch (err) {}
+    }
+    lastTouchEnd = now;
+  }, { passive: false });
+
   var rt = null;
   function onResize() { clearTimeout(rt); rt = setTimeout(render, 150); }
   window.addEventListener('resize', onResize, false);
