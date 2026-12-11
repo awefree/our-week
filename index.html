@@ -246,9 +246,27 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   function load(k, def) {
     try { var v = LS.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; }
   }
+  // Every save goes to two places: the small storage (instant) and the big storage (written to the
+  // iPad straight away, so it survives the app being swiped away). On start, the newer copy wins.
+  var dataReady = false, dataTimer = null, lastChange = 0;
   function save(k, v) {
-    try { LS.setItem(k, JSON.stringify(v)); return true; }
-    catch (e) { alert('The storage for this page is full. Delete some pictures you no longer use (Settings → Manage pictures).'); return false; }
+    var ok = true;
+    try { LS.setItem(k, JSON.stringify(v)); } catch (e) { ok = false; }
+    lastChange = Date.now();
+    try { LS.setItem('kc_savedAt', String(lastChange)); } catch (e2) {}
+    clearTimeout(dataTimer);
+    dataTimer = setTimeout(writeData, 30);
+    if (!ok && !(DB && bigStore)) {
+      alert('The storage for this page is full. Delete some pictures you no longer use (Settings \u2192 Manage pictures).');
+      return false;
+    }
+    return true;
+  }
+  function writeData() {
+    clearTimeout(dataTimer); dataTimer = null;
+    if (!dataReady || !DB || !bigStore) return;
+    var blob = JSON.stringify({ savedAt: lastChange || Date.now(), settings: settings, events: events, picIds: picIds, picMeta: picMeta });
+    idbPutMany([['data', blob]], function () {});
   }
 
   var DEFAULTS = {
@@ -265,7 +283,7 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   var picCache = {};
 
   // bring activities saved by the first version up to date (one photo -> list of photos)
-  (function migrate() {
+  function migrateEvents() {
     var changed = false;
     for (var i = 0; i < events.length; i++) {
       var ev = events[i];
@@ -275,7 +293,8 @@ input[type=range]{width:100%;margin:6px 0 10px;}
       if (!ev.skip) { ev.skip = []; changed = true; }
     }
     if (changed) save('kc_events', events);
-  })();
+  }
+  migrateEvents();
 
   function saveSettings() { save('kc_settings', settings); }
   function saveEvents() { return save('kc_events', events); }
@@ -365,6 +384,35 @@ input[type=range]{width:100%;margin:6px 0 10px;}
     function started(ok) {
       bigStore = ok;
       if (!ok) { cb(); return; }
+      adoptData(movePics);
+    }
+    function adoptData(next) {
+      idbGetMany(['data'], function (got) {
+        var blob = null, lsAt = 0;
+        try { blob = got.data ? JSON.parse(got.data) : null; } catch (e) {}
+        try { lsAt = +(LS.getItem('kc_savedAt') || 0); } catch (e2) {}
+        var lsEmpty = true;
+        try { lsEmpty = !LS.getItem('kc_events') && !LS.getItem('kc_settings') && !LS.getItem('kc_picids'); } catch (e3) {}
+        if (blob && (lsEmpty || (blob.savedAt || 0) > lsAt)) {
+          settings = blob.settings || {};
+          for (var k in DEFAULTS) if (settings[k] === undefined) settings[k] = DEFAULTS[k];
+          events = blob.events || []; picIds = blob.picIds || []; picMeta = blob.picMeta || {};
+          lastChange = blob.savedAt || Date.now();
+          try {   // refresh the small copy to match
+            LS.setItem('kc_settings', JSON.stringify(settings)); LS.setItem('kc_events', JSON.stringify(events));
+            LS.setItem('kc_picids', JSON.stringify(picIds)); LS.setItem('kc_picmeta', JSON.stringify(picMeta));
+            LS.setItem('kc_savedAt', String(lastChange));
+          } catch (e4) {}
+          migrateEvents();
+        } else {
+          lastChange = lsAt || Date.now();
+        }
+        dataReady = true;
+        writeData();          // make sure the big storage has the current copy
+        next();
+      });
+    }
+    function movePics() {
       // move pictures saved by earlier versions (they stay as sharp as they were)
       var pairs = [], moved = [];
       for (var i = 0; i < picIds.length; i++) {
@@ -1406,7 +1454,7 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   function openSettings() {
     var sh = $('settingsSheet');
     sh.innerHTML =
-      '<h2>Settings <span class="small">(version 6)</span></h2>' +
+      '<h2>Settings <span class="small">(version 7)</span></h2>' +
       '<h3>Where you live (for sunrise &amp; sunset)</h3>' +
       '<div class="row2"><label class="f half">Latitude<input type="number" step="0.01" id="sLat"></label>' +
       '<label class="f half">Longitude<input type="number" step="0.01" id="sLon"></label></div>' +
@@ -1590,6 +1638,8 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   window.addEventListener('orientationchange', onResize, false);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); }, false);
   window.addEventListener('pageshow', function () { render(); }, false);
+  window.addEventListener('pagehide', function () { if (dataTimer) writeData(); }, false);
+  document.addEventListener('visibilitychange', function () { if (document.hidden && dataTimer) writeData(); }, false);
   setInterval(function () { if (ready) tick(); }, 20000);
   busy(true, 'Loading pictures\u2026');
   initPictures(function () {
