@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Our Week">
+<title>Our Week</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:rgba(0,0,0,0);}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#081028;
+  font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;}
+#app{position:absolute;top:0;left:0;right:0;bottom:0;}
+.kid{font-family:"Chalkboard SE","Comic Sans MS","Marker Felt",-apple-system,sans-serif;}
+
+/* ---------- day headers ---------- */
+.head{position:absolute;border-radius:12px;background:rgba(255,255,255,.13);color:#fff;text-align:center;
+  overflow:hidden;cursor:pointer;padding-top:5px;}
+.head .dname{font-size:20px;font-weight:bold;line-height:24px;white-space:nowrap;}
+.head .dsub{font-size:12px;line-height:16px;opacity:.85;white-space:nowrap;}
+.head .bar{position:absolute;left:0;right:0;bottom:0;height:6px;}
+.head.today{background:#ffd54a;color:#1d1d1d;box-shadow:0 0 14px rgba(255,213,74,.7);}
+.head.today .dname{font-size:24px;}
+.head.past{opacity:.45;}
+
+/* ---------- time gutter ---------- */
+.tlabel{position:absolute;left:0;text-align:right;color:rgba(255,255,255,.7);font-size:11px;line-height:14px;margin-top:-7px;white-space:nowrap;}
+
+/* ---------- columns ---------- */
+.col{position:absolute;border-radius:14px;overflow:hidden;cursor:pointer;background:#081028;}
+.col.today{box-shadow:0 0 0 3px #ffd54a;}
+.hline{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.13);}
+.qline{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.07);}
+.star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;}
+.star.big{width:3px;height:3px;}
+.star.tw{-webkit-animation:tw 3s infinite ease-in-out;animation:tw 3s infinite ease-in-out;}
+@-webkit-keyframes tw{0%{opacity:1}50%{opacity:.2}100%{opacity:1}}
+@keyframes tw{0%{opacity:1}50%{opacity:.2}100%{opacity:1}}
+.moon{position:absolute;width:30px;height:30px;border-radius:50%;box-shadow:8px 6px 0 0 #fdf1c0;}
+.sun{position:absolute;width:38px;height:38px;border-radius:50%;background:#ffe066;
+  box-shadow:0 0 0 6px rgba(255,224,102,.35),0 0 26px 12px rgba(255,190,60,.55);}
+.cloud{position:absolute;width:64px;height:20px;border-radius:12px;background:rgba(255,255,255,.92);}
+.cloud:before,.cloud:after{content:"";position:absolute;background:rgba(255,255,255,.92);border-radius:50%;}
+.cloud:before{width:26px;height:26px;left:10px;top:-12px;}
+.cloud:after{width:32px;height:32px;left:26px;top:-18px;}
+.horizon{position:absolute;left:0;right:0;height:0;border-top:2px dashed rgba(255,255,255,.45);}
+.halfsun{position:absolute;left:4px;width:26px;height:13px;border-radius:13px 13px 0 0;background:#ffb43b;
+  box-shadow:0 0 10px 3px rgba(255,170,50,.6);}
+.dim{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(10,14,30,.55);}
+
+/* ---------- activity cards ---------- */
+.ev{position:absolute;border-radius:10px;background:#fff;border:3px solid #fff;overflow:hidden;cursor:pointer;
+  box-shadow:0 2px 6px rgba(0,0,0,.4);z-index:3;}
+.ev .pic{position:absolute;top:0;left:0;right:0;bottom:0;background-size:cover;background-position:center;background-repeat:no-repeat;}
+.ev .lbl{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.88);color:#222;font-size:12px;
+  line-height:15px;padding:1px 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ev .only{position:absolute;top:0;left:0;right:0;bottom:0;display:-webkit-box;display:-webkit-flex;display:flex;
+  -webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
+  text-align:center;font-size:15px;font-weight:bold;color:#333;padding:2px;background:#fff8e1;}
+.ev.done{background:#dfe3ea;border-color:#dfe3ea;}
+.ev.done .pic,.ev.done .only,.ev.done .lbl{opacity:.4;}
+.ev.done:after{content:"\2713";position:absolute;top:2px;right:4px;color:#2e9d3a;font-size:20px;font-weight:bold;text-shadow:0 0 3px #fff,0 0 3px #fff;}
+.ev.now{border-color:#ff2d2d;z-index:6;box-shadow:0 0 0 3px rgba(255,45,45,.45),0 0 20px rgba(255,45,45,.9);}
+.nowline{position:absolute;left:0;right:0;height:5px;margin-top:-2px;background:#ff2020;z-index:8;
+  box-shadow:0 0 8px rgba(255,0,0,.9);display:none;}
+.nowline:before{content:"";position:absolute;left:-1px;top:-6px;width:17px;height:17px;border-radius:50%;background:#ff2020;border:2px solid #fff;}
+
+/* ---------- corner button & edit bar ---------- */
+#lockBtn{position:absolute;right:4px;bottom:4px;width:34px;height:34px;border-radius:17px;background:rgba(255,255,255,.12);
+  color:rgba(255,255,255,.5);font-size:18px;line-height:34px;text-align:center;z-index:20;cursor:pointer;}
+#lockBtn.holding{background:rgba(255,213,74,.8);color:#000;}
+#hint{position:absolute;right:44px;bottom:8px;color:#fff;background:rgba(0,0,0,.6);border-radius:8px;padding:4px 8px;font-size:13px;display:none;z-index:20;}
+#editBar{position:absolute;left:0;right:0;bottom:0;height:54px;background:#20263f;border-top:1px solid #39415f;display:none;z-index:15;
+  color:#fff;padding:8px;white-space:nowrap;overflow:hidden;}
+#editBar button{margin-right:6px;}
+#editBar .tip{display:inline-block;font-size:13px;opacity:.8;margin-left:6px;vertical-align:middle;}
+button{font-size:16px;padding:8px 14px;border-radius:9px;border:0;background:#e9ecf3;color:#1b2140;cursor:pointer;-webkit-appearance:none;font-family:inherit;}
+button.pri{background:#2f6fe4;color:#fff;}
+button.warn{background:#ffe1e1;color:#a01818;}
+button.done{background:#2e9d3a;color:#fff;}
+#empty{position:absolute;left:50%;top:40%;width:380px;margin-left:-190px;background:rgba(0,0,0,.6);color:#fff;border-radius:14px;
+  padding:16px;text-align:center;font-size:17px;z-index:9;display:none;}
+
+/* ---------- modals ---------- */
+.overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:50;display:none;overflow:auto;-webkit-overflow-scrolling:touch;}
+.sheet{position:relative;margin:20px auto;width:94%;max-width:600px;background:#fff;border-radius:16px;padding:16px 18px 18px;color:#1b2140;
+  -webkit-user-select:text;user-select:text;}
+.sheet h2{margin:0 0 12px;font-size:21px;}
+.sheet h3{margin:16px 0 6px;font-size:16px;}
+.sheet label.f{display:block;margin:10px 0;font-size:14px;color:#4a5170;}
+.sheet input[type=text],.sheet input[type=number],.sheet select{display:block;width:100%;font-size:17px;padding:8px;margin-top:4px;
+  border:1px solid #c9cfdf;border-radius:8px;background:#fff;color:#111;-webkit-appearance:none;}
+.sheet select{background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M0 0l6 8 6-8z' fill='%23667'/></svg>") no-repeat right 10px center;padding-right:28px;}
+.row2{overflow:hidden;}
+.row2 .half{float:left;width:48%;}
+.row2 .half+.half{margin-left:4%;}
+.picrow{overflow:hidden;}
+.bigpic{float:left;width:120px;height:120px;border-radius:12px;background:#eef0f6 center/cover no-repeat;border:2px solid #d7dbe8;
+  color:#8a90a6;font-size:13px;text-align:center;line-height:116px;}
+.picbtns{margin-left:136px;}
+.picbtns button{display:block;margin-bottom:8px;}
+.dtog{display:inline-block;width:44px;height:44px;line-height:44px;margin:4px 4px 0 0;border-radius:22px;text-align:center;
+  background:#e9ecf3;color:#555;font-weight:bold;cursor:pointer;}
+.dtog.on{background:#2f6fe4;color:#fff;}
+.radio{display:block;margin:8px 0;font-size:16px;}
+.radio input{margin-right:8px;-webkit-transform:scale(1.3);transform:scale(1.3);}
+.chk{display:block;margin:10px 0;font-size:16px;}
+.chk input{margin-right:8px;-webkit-transform:scale(1.3);transform:scale(1.3);}
+.btns{margin-top:16px;}
+.btns button{margin:0 6px 8px 0;}
+.small{font-size:13px;color:#6a7190;}
+.lib{margin-top:8px;}
+.tile{position:relative;display:inline-block;width:96px;height:96px;margin:0 8px 8px 0;border-radius:10px;vertical-align:top;
+  background:#eef0f6 center/cover no-repeat;border:3px solid #eef0f6;cursor:pointer;overflow:hidden;}
+.tile.sel{border-color:#2f6fe4;}
+.tile .x{position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:14px;background:#d33;color:#fff;text-align:center;
+  line-height:27px;font-size:18px;display:none;}
+.managing .tile .x{display:block;}
+.tile.add{background:#2f6fe4;border-color:#2f6fe4;color:#fff;text-align:center;font-size:14px;padding-top:22px;line-height:18px;}
+.tile.add b{display:block;font-size:30px;line-height:32px;}
+.tile.add input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:100px;}
+.filebtn{position:relative;display:inline-block;overflow:hidden;vertical-align:top;margin:0 6px 8px 0;}
+.filebtn button{margin:0;}
+.filebtn input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;font-size:100px;cursor:pointer;}
+
+/* big picture viewer */
+#viewer{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.85);z-index:60;display:none;cursor:pointer;}
+#viewer .vpic{position:absolute;top:5%;left:5%;right:5%;bottom:22%;background:center/contain no-repeat;}
+#viewer .vlbl{position:absolute;left:0;right:0;bottom:7%;text-align:center;color:#fff;font-size:44px;font-weight:bold;}
+#busy{position:fixed;left:50%;top:45%;width:200px;margin-left:-100px;background:rgba(0,0,0,.8);color:#fff;text-align:center;
+  padding:14px;border-radius:12px;z-index:90;display:none;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="heads"></div>
+  <div id="gutter"></div>
+  <div id="cols"></div>
+  <div id="empty">No pictures yet.<br><br><b>Press and hold</b> the &#9998; button in the bottom corner to start adding activities.</div>
+  <div id="lockBtn">&#9998;</div>
+  <div id="hint">Hold to edit</div>
+  <div id="editBar">
+    <button id="prevWk">&#9664;</button><button id="thisWk">This week</button><button id="nextWk">&#9654;</button>
+    <button id="setBtn">&#9881; Settings</button><button id="doneBtn" class="done">Done</button>
+    <span class="tip">Tap an empty spot to add. Tap a picture to change it.</span>
+  </div>
+</div>
+
+<div id="editor" class="overlay"><div class="sheet" id="editorSheet"></div></div>
+<div id="picker" class="overlay"><div class="sheet" id="pickerSheet"></div></div>
+<div id="settings" class="overlay"><div class="sheet" id="settingsSheet"></div></div>
+<div id="viewer"><div class="vpic"></div><div class="vlbl kid"></div></div>
+<div id="busy">Working&hellip;</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     Basic helpers (plain old JavaScript so old iPads can run it)
+     ========================================================= */
+  var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var DAY_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  var DAY_COLORS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a'];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var HEADER_H = 62;
+  var MIN_CARD_PX = 50; // cards get at least this tall when there is room
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dayStart(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function fmtTime(m) {
+    m = Math.round(m);
+    var h = Math.floor(m / 60) % 24, mm = m % 60;
+    var ap = h < 12 ? 'AM' : 'PM';
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
+    return h12 + ':' + pad(mm) + ' ' + ap;
+  }
+  function fmtHour(h) {
+    h = h % 24;
+    var ap = h < 12 ? 'AM' : 'PM';
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
+    return h12 + ' ' + ap;
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function contains(arr, v) { return arr && arr.indexOf(v) >= 0; }
+
+  // small repeatable random generator so stars don't jump around
+  function seeded(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul ? Math.imul(h, 16777619) : (h * 16777619) | 0; }
+    var s = h >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) | 0;
+      var t = s;
+      t = (Math.imul ? Math.imul(t ^ (t >>> 15), t | 1) : ((t ^ (t >>> 15)) * (t | 1)) | 0);
+      t ^= t + (Math.imul ? Math.imul(t ^ (t >>> 7), t | 61) : ((t ^ (t >>> 7)) * (t | 61)) | 0);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* =========================================================
+     Storage (everything lives on this iPad, never on GitHub)
+     ========================================================= */
+  var LS = window.localStorage;
+  function load(k, def) {
+    try { var v = LS.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; }
+  }
+  function save(k, v) {
+    try { LS.setItem(k, JSON.stringify(v)); return true; }
+    catch (e) { alert('The iPad storage for this page is full. Delete some pictures you no longer use (Settings → Pictures).'); return false; }
+  }
+
+  var DEFAULTS = {
+    lat: 40.9, lon: -77.8,       // central Pennsylvania until you set your own
+    startHour: 6, endHour: 21,
+    weekMode: 'rolling',         // 'rolling' = today first; 'sun' or 'mon' = calendar week
+    wideToday: true, showTimes: true, showLabels: true, speak: true
+  };
+  var settings = load('kc_settings', {});
+  for (var dk in DEFAULTS) if (settings[dk] === undefined) settings[dk] = DEFAULTS[dk];
+  var events = load('kc_events', []);
+  var picIds = load('kc_picids', []);
+  var picCache = {};
+
+  function saveSettings() { save('kc_settings', settings); }
+  function saveEvents() { return save('kc_events', events); }
+  function getPic(id) {
+    if (!id) return null;
+    if (picCache[id] === undefined) { try { picCache[id] = LS.getItem('kc_pic_' + id); } catch (e) { picCache[id] = null; } }
+    return picCache[id];
+  }
+  function putPic(id, data) {
+    try { LS.setItem('kc_pic_' + id, data); }
+    catch (e) { alert('Not enough room to save that picture. Delete some pictures you no longer use (Settings → Pictures).'); return false; }
+    picCache[id] = data;
+    if (picIds.indexOf(id) < 0) { picIds.push(id); save('kc_picids', picIds); }
+    return true;
+  }
+  function deletePic(id) {
+    try { LS.removeItem('kc_pic_' + id); } catch (e) {}
+    delete picCache[id];
+    var i = picIds.indexOf(id); if (i >= 0) picIds.splice(i, 1);
+    save('kc_picids', picIds);
+  }
+  function storageUsedMB() {
+    var total = 0;
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); total += k.length + (LS.getItem(k) || '').length; } } catch (e) {}
+    return (total * 2 / 1048576);
+  }
+
+  /* =========================================================
+     Sunrise / sunset math (NOAA-style, same as the SunCalc library)
+     ========================================================= */
+  var RAD = Math.PI / 180, DAY_MS = 86400000, J1970 = 2440588, J2000 = 2451545, J0 = 0.0009, OBL = RAD * 23.4397;
+  function toDays(date) { return date.valueOf() / DAY_MS - 0.5 + J1970 - J2000; }
+  function fromJulian(j) { return new Date((j + 0.5 - J1970) * DAY_MS); }
+  function sunTimes(day, lat, lon) {
+    var noonLocal = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12, 0, 0);
+    var lw = RAD * -lon, phi = RAD * lat, d = toDays(noonLocal);
+    var n = Math.round(d - J0 - lw / (2 * Math.PI));
+    var ds = J0 + lw / (2 * Math.PI) + n;
+    var M = RAD * (357.5291 + 0.98560028 * ds);
+    var C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    var L = M + C + RAD * 102.9372 + Math.PI;
+    var dec = Math.asin(Math.sin(0) * Math.cos(OBL) + Math.cos(0) * Math.sin(OBL) * Math.sin(L));
+    var Jnoon = J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+    function setJ(h) {
+      var cosw = (Math.sin(h) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+      cosw = Math.max(-1, Math.min(1, cosw));
+      var w = Math.acos(cosw);
+      var a = J0 + (w + lw) / (2 * Math.PI) + n;
+      return J2000 + a + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+    }
+    var base = dayStart(day).valueOf();
+    function mins(j) { return (fromJulian(j).valueOf() - base) / 60000; }
+    var jSet = setJ(-0.833 * RAD), jDusk = setJ(-6 * RAD);
+    return {
+      noon: mins(Jnoon),
+      rise: mins(Jnoon - (jSet - Jnoon)), set: mins(jSet),
+      dawn: mins(Jnoon - (jDusk - Jnoon)), dusk: mins(jDusk)
+    };
+  }
+
+  /* =========================================================
+     Which days are on screen, and what happens on each
+     ========================================================= */
+  var editing = false, weekOffset = 0, renderedKey = '';
+  var colInfo = []; // per rendered column: {day, key, el, t0, ppm, evEls}
+
+  function visibleDays() {
+    var today = dayStart(new Date()), first;
+    if (settings.weekMode === 'rolling') first = today;
+    else {
+      var ws = settings.weekMode === 'mon' ? 1 : 0;
+      first = addDays(today, -((today.getDay() - ws + 7) % 7));
+    }
+    first = addDays(first, weekOffset * 7);
+    var out = [];
+    for (var i = 0; i < 7; i++) out.push(addDays(first, i));
+    return out;
+  }
+
+  function eventsFor(day) {
+    var key = ymd(day), dow = day.getDay(), out = [];
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (ev.date) { if (ev.date === key) out.push(ev); }
+      else if (contains(ev.days, dow) && !contains(ev.skip, key)) out.push(ev);
+    }
+    out.sort(function (a, b) { return a.start - b.start || a.end - b.end; });
+    return out;
+  }
+
+  /* =========================================================
+     Drawing
+     ========================================================= */
+  function skyStops(st, t0, span) {
+    function p(m) { return ((m - t0) / span * 100).toFixed(2) + '%'; }
+    var list = [
+      ['#060c22', st.dawn - 70], ['#17214f', st.dawn], ['#5a4a8c', (st.dawn + st.rise) / 2],
+      ['#f39a62', st.rise], ['#ffd59a', st.rise + 18], ['#9fd4f6', st.rise + 55],
+      ['#58ade9', st.noon],
+      ['#9fd4f6', st.set - 55], ['#ffcf88', st.set - 18], ['#ee8662', st.set],
+      ['#7a4d8e', (st.set + st.dusk) / 2], ['#17214f', st.dusk], ['#060c22', st.dusk + 70]
+    ];
+    var parts = [];
+    for (var i = 0; i < list.length; i++) parts.push(list[i][0] + ' ' + p(list[i][1]));
+    return parts.join(',');
+  }
+
+  function render() {
+    var W = window.innerWidth, H = window.innerHeight;
+    var gutterW = settings.showTimes ? 46 : 6;
+    var bottomPad = editing ? 58 : 6;
+    var bodyTop = HEADER_H + 4;
+    var bodyH = Math.max(100, H - bodyTop - bottomPad);
+    var colsW = W - gutterW - 6;
+    var t0 = settings.startHour * 60, t1 = settings.endHour * 60, span = t1 - t0;
+    var ppm = bodyH / span;
+    var days = visibleDays();
+    var todayKey = ymd(new Date());
+    var tomorrowKey = ymd(addDays(new Date(), 1));
+
+    var heads = $('heads'), cols = $('cols'), gutter = $('gutter');
+    heads.innerHTML = ''; cols.innerHTML = ''; gutter.innerHTML = '';
+    colInfo = [];
+
+    // column widths (today a bit wider so it stands out)
+    var weights = [], wsum = 0;
+    for (var i = 0; i < days.length; i++) {
+      var w = (settings.wideToday && ymd(days[i]) === todayKey) ? 1.45 : 1;
+      weights.push(w); wsum += w;
+    }
+    var gap = 4, x = gutterW;
+    var unit = (colsW - gap * (days.length - 1)) / wsum;
+
+    // hour labels
+    if (settings.showTimes) {
+      for (var hh = settings.startHour; hh <= settings.endHour; hh++) {
+        var tl = el('div', 'tlabel', gutter);
+        tl.style.top = (bodyTop + (hh * 60 - t0) * ppm) + 'px';
+        tl.style.width = (gutterW - 5) + 'px';
+        tl.textContent = fmtHour(hh);
+        if (hh === settings.startHour) tl.style.marginTop = '0';
+        if (hh === settings.endHour) tl.style.marginTop = '-14px';
+      }
+    }
+
+    for (var c = 0; c < days.length; c++) {
+      var day = days[c], key = ymd(day), cw = unit * weights[c];
+      var isToday = key === todayKey, isPast = key < todayKey;
+
+      // ----- header -----
+      var hd = el('div', 'head kid' + (isToday ? ' today' : '') + (isPast ? ' past' : ''), heads);
+      hd.style.left = x + 'px'; hd.style.top = '4px'; hd.style.width = cw + 'px'; hd.style.height = (HEADER_H - 4) + 'px';
+      var dn = el('div', 'dname', hd); dn.textContent = cw > 95 ? DAY_NAMES[day.getDay()] : DAY_SHORT[day.getDay()];
+      var sub = el('div', 'dsub', hd);
+      sub.textContent = isToday ? 'Today' : (key === tomorrowKey ? 'Tomorrow' : MONTHS[day.getMonth()] + ' ' + day.getDate());
+      var bar = el('div', 'bar', hd); bar.style.background = DAY_COLORS[day.getDay()];
+      hd.onclick = (function (d, k) {
+        return function () {
+          var extra = k === todayKey ? '. Today' : (k === tomorrowKey ? '. Tomorrow' : '');
+          say(DAY_NAMES[d.getDay()] + extra);
+        };
+      })(day, key);
+
+      // ----- column with sky -----
+      var col = el('div', 'col' + (isToday ? ' today' : ''), cols);
+      col.style.left = x + 'px'; col.style.top = bodyTop + 'px'; col.style.width = cw + 'px'; col.style.height = bodyH + 'px';
+      var st = sunTimes(day, settings.lat, settings.lon);
+      var stops = skyStops(st, t0, span);
+      col.style.background = '-webkit-linear-gradient(top,' + stops + ')';
+      col.style.background = 'linear-gradient(to bottom,' + stops + ')';
+
+      decorateSky(col, key, st, t0, t1, ppm, cw, bodyH);
+
+      // hour lines (and quarter-hour lines while editing)
+      for (var m = t0 + 15; m < t1; m += 15) {
+        if (m % 60 === 0) { var hl = el('div', 'hline', col); hl.style.top = ((m - t0) * ppm) + 'px'; }
+        else if (editing) { var ql = el('div', 'qline', col); ql.style.top = ((m - t0) * ppm) + 'px'; }
+      }
+
+      // ----- activities -----
+      var info = { day: day, key: key, el: col, t0: t0, t1: t1, ppm: ppm, evEls: [], isToday: isToday };
+      placeEvents(col, eventsFor(day), info, cw);
+
+      if (isPast && !editing) el('div', 'dim', col);
+
+      var nl = el('div', 'nowline', col);
+      info.nowEl = nl;
+
+      col.onclick = (function (inf) {
+        return function (e) {
+          if (!editing) return;
+          var r = inf.el.getBoundingClientRect();
+          var y = (e.clientY || 0) - r.top;
+          var mm = inf.t0 + y / inf.ppm;
+          mm = Math.floor(mm / 15) * 15;
+          mm = Math.max(0, Math.min(1425, mm));
+          openEditor(null, inf.day, mm);
+        };
+      })(info);
+
+      colInfo.push(info);
+      x += cw + gap;
+    }
+
+    $('empty').style.display = (!events.length && !editing) ? 'block' : 'none';
+    $('editBar').style.display = editing ? 'block' : 'none';
+    $('lockBtn').style.display = editing ? 'none' : 'block';
+    renderedKey = todayKey;
+    tick();
+  }
+
+  function decorateSky(col, key, st, t0, t1, ppm, cw, h) {
+    var rnd = seeded(key + ':' + Math.round(cw));
+    function y(m) { return (m - t0) * ppm; }
+    var topEnd = Math.max(0, Math.min(h, y(st.dawn + 10)));
+    var botStart = Math.max(0, Math.min(h, y(st.dusk - 10)));
+
+    // stars in the night parts only
+    function stars(y0, y1) {
+      if (y1 - y0 < 8) return;
+      var count = Math.floor((y1 - y0) * cw / 650);
+      for (var i = 0; i < count; i++) {
+        var s = el('div', 'star' + (rnd() < 0.18 ? ' big' : '') + (rnd() < 0.3 ? ' tw' : ''), col);
+        s.style.left = Math.floor(rnd() * (cw - 3)) + 'px';
+        s.style.top = Math.floor(y0 + rnd() * (y1 - y0 - 3)) + 'px';
+        s.style.opacity = (0.45 + rnd() * 0.55).toFixed(2);
+        if (s.className.indexOf('tw') >= 0) {
+          var dl = (rnd() * 3).toFixed(1) + 's';
+          s.style.webkitAnimationDelay = dl; s.style.animationDelay = dl;
+        }
+      }
+    }
+    stars(0, topEnd);
+    stars(botStart, h);
+
+    // moon in the evening sky (or the morning sky if evening is off-screen)
+    var eveH = h - botStart, mornH = topEnd;
+    if (eveH > 55 || mornH > 55) {
+      var mn = el('div', 'moon', col);
+      var my = eveH > 55 ? botStart + Math.min(40, eveH * 0.3) : Math.max(6, mornH * 0.35);
+      mn.style.top = my + 'px'; mn.style.left = Math.max(4, cw - 52) + 'px';
+    }
+
+    // sun high in the middle of the day, clouds drifting by
+    if (st.noon > t0 && st.noon < t1) {
+      var sn = el('div', 'sun', col);
+      sn.style.top = (y(st.noon) - 19) + 'px'; sn.style.left = Math.max(6, cw * 0.62 - 19) + 'px';
+    }
+    var cl = [st.rise + (st.noon - st.rise) * 0.45, st.noon + (st.set - st.noon) * 0.55];
+    for (var i = 0; i < cl.length; i++) {
+      if (cl[i] > t0 + 20 && cl[i] < t1 - 20) {
+        var cd = el('div', 'cloud', col);
+        cd.style.top = y(cl[i]) + 'px';
+        cd.style.left = (i === 0 ? cw * 0.12 : cw * 0.45) + 'px';
+      }
+    }
+
+    // "the sun comes up" / "the sun goes down" horizon lines
+    var marks = [st.rise, st.set];
+    for (var k = 0; k < marks.length; k++) {
+      if (marks[k] > t0 && marks[k] < t1) {
+        var hz = el('div', 'horizon', col); hz.style.top = y(marks[k]) + 'px';
+        var hs = el('div', 'halfsun', col); hs.style.top = (y(marks[k]) - 13) + 'px';
+      }
+    }
+  }
+
+  function placeEvents(col, list, info, cw) {
+    var ppm = info.ppm, t0 = info.t0, t1 = info.t1;
+    // lanes only for activities that truly overlap in time
+    var items = [], i, j;
+    for (i = 0; i < list.length; i++) items.push({ ev: list[i], s: list[i].start, e: list[i].end });
+    var clusters = [], cur = null, curEnd = -1;
+    for (i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!cur || it.s >= curEnd) { cur = { items: [], lanes: [] }; clusters.push(cur); curEnd = it.e; }
+      else curEnd = Math.max(curEnd, it.e);
+      var lane = -1;
+      for (j = 0; j < cur.lanes.length; j++) if (cur.lanes[j] <= it.s) { lane = j; break; }
+      if (lane < 0) { lane = cur.lanes.length; cur.lanes.push(0); }
+      cur.lanes[lane] = it.e; it.lane = lane; cur.items.push(it);
+    }
+    for (i = 0; i < clusters.length; i++) for (j = 0; j < clusters[i].items.length; j++) clusters[i].items[j].n = clusters[i].lanes.length;
+
+    var minMins = MIN_CARD_PX / ppm;
+    for (i = 0; i < items.length; i++) {
+      var a = items[i];
+      if (a.e <= t0 || a.s >= t1) continue;
+      // next thing in the same lane limits how tall this card can grow
+      var limit = t1;
+      for (j = i + 1; j < items.length; j++) {
+        if (items[j].lane === a.lane && items[j].s >= a.s && items[j].s > a.s - 0.1) { if (items[j].s < limit) limit = items[j].s; break; }
+      }
+      var s = Math.max(a.s, t0);
+      var showEnd = Math.min(Math.max(a.e, s + minMins), limit, t1);
+      if (showEnd < a.e) showEnd = Math.min(a.e, t1);
+      var top = (s - t0) * ppm, ht = Math.max(14, (showEnd - s) * ppm - 3);
+      var laneW = (cw - 6) / a.n;
+
+      var card = el('div', 'ev', col);
+      card.style.top = (top + 1) + 'px'; card.style.height = ht + 'px';
+      card.style.left = (3 + a.lane * laneW) + 'px'; card.style.width = (laneW - (a.n > 1 ? 3 : 0)) + 'px';
+      var pic = getPic(a.ev.pic);
+      if (pic) {
+        var pd = el('div', 'pic', card); pd.style.backgroundImage = 'url(' + pic + ')';
+        if (settings.showLabels && a.ev.label && ht > 58) { var lb = el('div', 'lbl kid', card); lb.textContent = a.ev.label; }
+      } else {
+        var on = el('div', 'only kid', card); on.textContent = a.ev.label || '?';
+      }
+      card.setAttribute('data-s', a.ev.start); card.setAttribute('data-e', a.ev.end);
+      card.onclick = (function (ev, d) {
+        return function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          if (editing) openEditor(ev, d, ev.start); else showViewer(ev);
+        };
+      })(a.ev, info.day);
+      info.evEls.push(card);
+    }
+  }
+
+  // runs every 20 seconds: moves the red line, marks what's done / happening now
+  function tick() {
+    var now = new Date();
+    if (ymd(now) !== renderedKey) { render(); return; }
+    var m = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    for (var i = 0; i < colInfo.length; i++) {
+      var inf = colInfo[i];
+      if (inf.isToday && m >= inf.t0 && m <= inf.t1) {
+        inf.nowEl.style.display = 'block';
+        inf.nowEl.style.top = ((m - inf.t0) * inf.ppm) + 'px';
+      } else inf.nowEl.style.display = 'none';
+      for (var j = 0; j < inf.evEls.length; j++) {
+        var card = inf.evEls[j];
+        var s = +card.getAttribute('data-s'), e = +card.getAttribute('data-e');
+        var base = 'ev';
+        if (inf.isToday) {
+          if (m >= s && m < e) base += ' now';
+          else if (m >= e) base += ' done';
+        }
+        if (card.className !== base) card.className = base;
+      }
+    }
+  }
+
+  /* =========================================================
+     Talking + big picture view (for the kids)
+     ========================================================= */
+  function say(text) {
+    if (!settings.speak || !text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.rate = 0.85; u.pitch = 1.1;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  var viewerTimer = null;
+  function showViewer(ev) {
+    var v = $('viewer'), pic = getPic(ev.pic);
+    v.querySelector('.vpic').style.backgroundImage = pic ? 'url(' + pic + ')' : 'none';
+    v.querySelector('.vlbl').textContent = ev.label || '';
+    v.style.display = 'block';
+    say(ev.label);
+    clearTimeout(viewerTimer);
+    viewerTimer = setTimeout(function () { v.style.display = 'none'; }, 9000);
+  }
+  $('viewer').onclick = function () { this.style.display = 'none'; };
+
+  /* =========================================================
+     Grown-up mode: press and hold the pencil
+     ========================================================= */
+  (function () {
+    var btn = $('lockBtn'), timer = null, fired = false;
+    function start(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      fired = false; btn.className = 'holding';
+      timer = setTimeout(function () { fired = true; btn.className = ''; enterEdit(); }, 1300);
+    }
+    function end() {
+      btn.className = '';
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (!fired) {
+        var h = $('hint'); h.style.display = 'block';
+        setTimeout(function () { h.style.display = 'none'; }, 1500);
+      }
+    }
+    btn.addEventListener('touchstart', start, false);
+    btn.addEventListener('touchend', end, false);
+    btn.addEventListener('touchcancel', end, false);
+    btn.addEventListener('mousedown', start, false);
+    btn.addEventListener('mouseup', end, false);
+  })();
+  function enterEdit() { editing = true; weekOffset = 0; render(); }
+  $('doneBtn').onclick = function () { editing = false; weekOffset = 0; render(); };
+  $('prevWk').onclick = function () { weekOffset--; render(); };
+  $('nextWk').onclick = function () { weekOffset++; render(); };
+  $('thisWk').onclick = function () { weekOffset = 0; render(); };
+  $('setBtn').onclick = function () { openSettings(); };
+
+  /* =========================================================
+     Activity editor
+     ========================================================= */
+  function timeOptions(sel, from, to, selected) {
+    sel.innerHTML = '';
+    for (var m = from; m <= to; m += 15) {
+      var o = document.createElement('option');
+      o.value = m; o.textContent = m === 1440 ? '12:00 AM (midnight)' : fmtTime(m);
+      if (m === selected) o.selected = true;
+      sel.appendChild(o);
+    }
+  }
+
+  var ed = null; // editor state
+  function openEditor(ev, day, startMin) {
+    var isNew = !ev;
+    ed = {
+      ev: ev, day: day, isNew: isNew,
+      pic: ev ? ev.pic : null,
+      days: ev && ev.days ? ev.days.slice() : [day.getDay()],
+      rep: ev ? (ev.date ? 'once' : 'weekly') : 'weekly'
+    };
+    var start = ev ? ev.start : startMin, end = ev ? ev.end : Math.min(1440, startMin + 30);
+    var dayLabel = DAY_NAMES[day.getDay()] + ', ' + MONTHS[day.getMonth()] + ' ' + day.getDate();
+    var sh = $('editorSheet');
+    sh.innerHTML =
+      '<h2>' + (isNew ? 'Add an activity' : 'Change this activity') + '</h2>' +
+      '<div class="picrow"><div class="bigpic" id="edPic">No picture</div><div class="picbtns">' +
+      '<button id="edChoose" class="pri">Choose picture</button><button id="edRotate">Rotate picture &#8635;</button></div></div>' +
+      '<label class="f">What is it? (said out loud when the kids tap it)<input type="text" id="edLabel" placeholder="e.g. Breakfast"></label>' +
+      '<div class="row2"><label class="f half">Starts<select id="edStart"></select></label>' +
+      '<label class="f half">Ends<select id="edEnd"></select></label></div>' +
+      '<h3>Which days?</h3>' +
+      '<label class="radio"><input type="radio" name="rep" value="weekly" id="repW">Every week on these days:</label>' +
+      '<div id="dtogs"></div>' +
+      '<label class="radio"><input type="radio" name="rep" value="once" id="repO">Only on ' + dayLabel + '</label>' +
+      '<div class="btns" id="edBtns"></div>';
+    $('edLabel').value = ev ? (ev.label || '') : '';
+    timeOptions($('edStart'), 0, 1425, start);
+    timeOptions($('edEnd'), 15, 1440, end);
+    $('edStart').onchange = function () {
+      var s = +this.value, e = +$('edEnd').value;
+      if (e <= s) timeOptions($('edEnd'), 15, 1440, Math.min(1440, s + 30));
+    };
+
+    var dt = $('dtogs');
+    for (var d = 0; d < 7; d++) {
+      var t = el('div', 'dtog' + (contains(ed.days, d) ? ' on' : ''), dt);
+      t.textContent = DAY_LETTER[d];
+      t.title = DAY_NAMES[d];
+      t.onclick = (function (dd) {
+        return function () {
+          var i = ed.days.indexOf(dd);
+          if (i >= 0) ed.days.splice(i, 1); else ed.days.push(dd);
+          this.className = 'dtog' + (i >= 0 ? '' : ' on');
+          $('repW').checked = true;
+        };
+      })(d);
+    }
+    $(ed.rep === 'once' ? 'repO' : 'repW').checked = true;
+
+    var b = $('edBtns');
+    var sv = el('button', 'pri', b); sv.textContent = 'Save'; sv.onclick = saveEditor;
+    var cn = el('button', '', b); cn.textContent = 'Cancel'; cn.onclick = closeEditor;
+    if (!isNew) {
+      if (!ev.date) {
+        var sk = el('button', 'warn', b); sk.textContent = 'Skip just ' + DAY_SHORT[day.getDay()] + ' ' + MONTHS[day.getMonth()] + ' ' + day.getDate();
+        sk.onclick = function () {
+          if (!ev.skip) ev.skip = [];
+          ev.skip.push(ymd(day)); saveEvents(); closeEditor(); render();
+        };
+      }
+      var dl = el('button', 'warn', b); dl.textContent = ev.date ? 'Delete' : 'Delete from every week';
+      dl.onclick = function () {
+        if (!confirm('Delete this activity' + (ev.date ? '' : ' from every week') + '?')) return;
+        var i = events.indexOf(ev); if (i >= 0) events.splice(i, 1);
+        saveEvents(); closeEditor(); render();
+      };
+    }
+    $('edChoose').onclick = function () { openPicker(); };
+    $('edRotate').onclick = function () {
+      if (!ed.pic) return;
+      busy(true);
+      rotatePic(getPic(ed.pic), function (data) {
+        busy(false);
+        if (data && putPic(ed.pic, data)) updateEdPic();
+      });
+    };
+    updateEdPic();
+    $('editor').style.display = 'block';
+    $('editor').scrollTop = 0;
+  }
+  function updateEdPic() {
+    var p = $('edPic'), data = getPic(ed.pic);
+    if (data) { p.style.backgroundImage = 'url(' + data + ')'; p.textContent = ''; }
+    else { p.style.backgroundImage = 'none'; p.textContent = 'No picture'; }
+  }
+  function closeEditor() { $('editor').style.display = 'none'; ed = null; }
+  function saveEditor() {
+    var s = +$('edStart').value, e = +$('edEnd').value;
+    if (e <= s) { alert('The end time has to be after the start time.'); return; }
+    var label = $('edLabel').value.replace(/^\s+|\s+$/g, '');
+    if (!ed.pic && !label) { alert('Pick a picture or type a name for it.'); return; }
+    var once = $('repO').checked;
+    if (!once && !ed.days.length) { alert('Tap at least one day, or choose "Only on" that one day.'); return; }
+    var ev = ed.ev || { id: uid() };
+    ev.pic = ed.pic; ev.label = label; ev.start = s; ev.end = e;
+    if (once) { ev.date = ymd(ed.day); ev.days = null; ev.skip = []; }
+    else { ev.date = null; ev.days = ed.days.slice().sort(); if (!ev.skip) ev.skip = []; }
+    if (ed.isNew) events.push(ev);
+    if (saveEvents()) { closeEditor(); render(); }
+  }
+
+  /* =========================================================
+     Picture library
+     ========================================================= */
+  var managing = false;
+  function openPicker() {
+    managing = false;
+    var sh = $('pickerSheet');
+    sh.className = 'sheet';
+    sh.innerHTML = '<h2>Pick a picture</h2>' +
+      '<div class="small">Pictures are shrunk and saved on this iPad, so each one can be reused on any day.</div>' +
+      '<div class="lib" id="lib"></div>' +
+      '<div class="btns"><button id="pkManage">Delete pictures&hellip;</button><button id="pkClose">Close</button></div>';
+    buildLib(true);
+    $('pkClose').onclick = function () { $('picker').style.display = 'none'; };
+    $('pkManage').onclick = function () {
+      managing = !managing;
+      sh.className = 'sheet' + (managing ? ' managing' : '');
+      this.textContent = managing ? 'Stop deleting' : 'Delete pictures…';
+    };
+    $('picker').style.display = 'block';
+    $('picker').scrollTop = 0;
+  }
+  function buildLib(selectable) {
+    var lib = $('lib'); lib.innerHTML = '';
+    var add = el('label', 'tile add', lib);
+    add.innerHTML = '<b>+</b>Add new<br>picture';
+    var inp = el('input', '', add); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = function () {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      busy(true);
+      shrinkImage(f, function (data) {
+        busy(false);
+        if (!data) { alert('Could not read that picture.'); return; }
+        var id = uid();
+        if (putPic(id, data)) {
+          if (selectable && ed) { ed.pic = id; updateEdPic(); $('picker').style.display = 'none'; }
+          else buildLib(selectable);
+        }
+      });
+      this.value = '';
+    };
+    for (var i = picIds.length - 1; i >= 0; i--) {
+      var id = picIds[i], data = getPic(id);
+      if (!data) continue;
+      var t = el('div', 'tile' + (ed && ed.pic === id ? ' sel' : ''), lib);
+      t.style.backgroundImage = 'url(' + data + ')';
+      var x = el('div', 'x', t); x.innerHTML = '&times;';
+      t.onclick = (function (pid) {
+        return function () {
+          if (managing || !selectable) {
+            var used = 0;
+            for (var k = 0; k < events.length; k++) if (events[k].pic === pid) used++;
+            if (!confirm(used ? 'This picture is used by ' + used + ' activit' + (used === 1 ? 'y' : 'ies') + '. Delete it anyway? (They will show just their name.)' : 'Delete this picture?')) return;
+            deletePic(pid);
+            if (ed && ed.pic === pid) { ed.pic = null; updateEdPic(); }
+            buildLib(selectable);
+            return;
+          }
+          ed.pic = pid; updateEdPic(); $('picker').style.display = 'none';
+        };
+      })(id);
+    }
+  }
+
+  function loadImg(src, cb) {
+    var img = new Image();
+    img.onload = function () { cb(img); };
+    img.onerror = function () { cb(null); };
+    img.src = src;
+  }
+  function shrinkImage(file, cb) {
+    var URLx = window.URL || window.webkitURL;
+    function go(src, revoke) {
+      loadImg(src, function (img) {
+        if (!img) { cb(null); return; }
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        var sc = Math.min(1, 360 / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+        var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, 0, 0, cw, ch);
+        var out = null;
+        try { out = c.toDataURL('image/jpeg', 0.75); } catch (e) {}
+        if (revoke) try { URLx.revokeObjectURL(src); } catch (e2) {}
+        cb(out);
+      });
+    }
+    if (URLx && URLx.createObjectURL) go(URLx.createObjectURL(file), true);
+    else { var r = new FileReader(); r.onload = function () { go(r.result, false); }; r.readAsDataURL(file); }
+  }
+  function rotatePic(data, cb) {
+    loadImg(data, function (img) {
+      if (!img) { cb(null); return; }
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      var c = document.createElement('canvas'); c.width = h; c.height = w;
+      var ctx = c.getContext('2d');
+      ctx.translate(h, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(img, 0, 0);
+      cb(c.toDataURL('image/jpeg', 0.8));
+    });
+  }
+  function busy(on) { $('busy').style.display = on ? 'block' : 'none'; }
+
+  /* =========================================================
+     Settings
+     ========================================================= */
+  function hourSelect(id, from, to, val) {
+    var s = '<select id="' + id + '">';
+    for (var h = from; h <= to; h++) s += '<option value="' + h + '"' + (h === val ? ' selected' : '') + '>' + (h === 24 ? '12 AM (midnight)' : fmtHour(h)) + '</option>';
+    return s + '</select>';
+  }
+  function openSettings() {
+    var st = sunTimes(new Date(), settings.lat, settings.lon);
+    var sh = $('settingsSheet');
+    sh.innerHTML =
+      '<h2>Settings</h2>' +
+      '<h3>Where you live (for sunrise &amp; sunset)</h3>' +
+      '<div class="row2"><label class="f half">Latitude<input type="number" step="0.01" id="sLat"></label>' +
+      '<label class="f half">Longitude<input type="number" step="0.01" id="sLon"></label></div>' +
+      '<button id="sGeo">Use this iPad\'s location</button>' +
+      '<div class="small" id="sSun" style="margin-top:8px"></div>' +
+      '<h3>Hours shown</h3>' +
+      '<div class="row2"><label class="f half">From' + hourSelect('sStart', 0, 12, settings.startHour) + '</label>' +
+      '<label class="f half">To' + hourSelect('sEnd', 13, 24, settings.endHour) + '</label></div>' +
+      '<h3>Which days</h3>' +
+      '<label class="radio"><input type="radio" name="wm" value="rolling">Today first, then the next 6 days</label>' +
+      '<label class="radio"><input type="radio" name="wm" value="sun">Sunday to Saturday</label>' +
+      '<label class="radio"><input type="radio" name="wm" value="mon">Monday to Sunday</label>' +
+      '<h3>Look &amp; sound</h3>' +
+      '<label class="chk"><input type="checkbox" id="sWide">Make today\'s column wider</label>' +
+      '<label class="chk"><input type="checkbox" id="sTimes">Show clock times on the left</label>' +
+      '<label class="chk"><input type="checkbox" id="sLabels">Show words under the pictures</label>' +
+      '<label class="chk"><input type="checkbox" id="sSpeak">Say the name out loud when a picture is tapped</label>' +
+      '<h3>Pictures &amp; backup</h3>' +
+      '<div class="small" id="sStore"></div>' +
+      '<div class="btns"><button id="sPics">Manage pictures</button><button id="sExport">Save a backup file</button>' +
+      '<span class="filebtn"><button>Load a backup file</button><input type="file" id="sImport" accept=".json,application/json,text/plain"></span></div>' +
+      '<div class="small">Backups need a newer iPad (iOS 13 or later). Everything is stored only on this iPad.</div>' +
+      '<div class="btns"><button class="pri" id="sDone">Done</button></div>';
+
+    $('sLat').value = settings.lat; $('sLon').value = settings.lon;
+    function sunLine() {
+      var s2 = sunTimes(new Date(), settings.lat, settings.lon);
+      $('sSun').textContent = 'Today here: sun comes up ' + fmtTime(s2.rise) + ', goes down ' + fmtTime(s2.set) + '.';
+    }
+    sunLine();
+    var radios = document.getElementsByName('wm');
+    for (var i = 0; i < radios.length; i++) {
+      radios[i].checked = radios[i].value === settings.weekMode;
+      radios[i].onchange = function () { settings.weekMode = this.value; saveSettings(); };
+    }
+    $('sWide').checked = settings.wideToday; $('sTimes').checked = settings.showTimes;
+    $('sLabels').checked = settings.showLabels; $('sSpeak').checked = settings.speak;
+    $('sWide').onchange = function () { settings.wideToday = this.checked; saveSettings(); };
+    $('sTimes').onchange = function () { settings.showTimes = this.checked; saveSettings(); };
+    $('sLabels').onchange = function () { settings.showLabels = this.checked; saveSettings(); };
+    $('sSpeak').onchange = function () { settings.speak = this.checked; saveSettings(); };
+    function latlon() {
+      var la = parseFloat($('sLat').value), lo = parseFloat($('sLon').value);
+      if (!isNaN(la) && la > -66 && la < 66) settings.lat = la;
+      if (!isNaN(lo) && lo >= -180 && lo <= 180) settings.lon = lo;
+      saveSettings(); sunLine();
+    }
+    $('sLat').onchange = latlon; $('sLon').onchange = latlon;
+    $('sGeo').onclick = function () {
+      if (!navigator.geolocation) { alert('This iPad can\'t share its location. Type the numbers in instead.'); return; }
+      busy(true);
+      navigator.geolocation.getCurrentPosition(function (p) {
+        busy(false);
+        $('sLat').value = Math.round(p.coords.latitude * 100) / 100;
+        $('sLon').value = Math.round(p.coords.longitude * 100) / 100;
+        latlon();
+      }, function () { busy(false); alert('Couldn\'t get the location. You can type it in instead (look up your town\'s latitude and longitude).'); },
+      { timeout: 15000 });
+    };
+    $('sStart').onchange = function () { settings.startHour = +this.value; saveSettings(); };
+    $('sEnd').onchange = function () { settings.endHour = +this.value; saveSettings(); };
+    $('sStore').textContent = picIds.length + ' picture' + (picIds.length === 1 ? '' : 's') + ' saved, using about ' +
+      storageUsedMB().toFixed(1) + ' MB of roughly 5 MB available.';
+    $('sPics').onclick = function () {
+      ed = null; managing = true;
+      var ps = $('pickerSheet'); ps.className = 'sheet managing';
+      ps.innerHTML = '<h2>Your pictures</h2><div class="small">Tap a picture to delete it.</div><div class="lib" id="lib"></div>' +
+        '<div class="btns"><button id="pkClose">Close</button></div>';
+      buildLib(false);
+      $('pkClose').onclick = function () { $('picker').style.display = 'none'; managing = false; };
+      $('picker').style.display = 'block';
+    };
+    $('sExport').onclick = exportBackup;
+    $('sImport').onchange = function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () { importBackup(r.result); };
+      r.readAsText(f);
+      this.value = '';
+    };
+    $('sDone').onclick = function () { latlon(); $('settings').style.display = 'none'; render(); };
+    $('settings').style.display = 'block';
+    $('settings').scrollTop = 0;
+  }
+
+  function exportBackup() {
+    var pics = {};
+    for (var i = 0; i < picIds.length; i++) { var d = getPic(picIds[i]); if (d) pics[picIds[i]] = d; }
+    var json = JSON.stringify({ app: 'our-week', v: 1, settings: settings, events: events, picIds: picIds, pics: pics });
+    try {
+      var blob = new Blob([json], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = (window.URL || window.webkitURL).createObjectURL(blob);
+      a.download = 'our-week-backup-' + ymd(new Date()) + '.json';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    } catch (e) { alert('This iPad can\'t save files from a web page.'); }
+  }
+  function importBackup(text) {
+    var data;
+    try { data = JSON.parse(text); } catch (e) { alert('That file isn\'t a backup from this calendar.'); return; }
+    if (!data || data.app !== 'our-week') { alert('That file isn\'t a backup from this calendar.'); return; }
+    if (!confirm('Replace everything on this iPad with the backup?')) return;
+    for (var i = picIds.length - 1; i >= 0; i--) deletePic(picIds[i]);
+    picIds = []; picCache = {};
+    var ids = data.picIds || [];
+    for (var j = 0; j < ids.length; j++) if (data.pics[ids[j]]) putPic(ids[j], data.pics[ids[j]]);
+    events = data.events || []; saveEvents();
+    if (data.settings) { for (var k in data.settings) settings[k] = data.settings[k]; saveSettings(); }
+    alert('Backup loaded.');
+    $('settings').style.display = 'none';
+    render();
+  }
+
+  /* =========================================================
+     Start up
+     ========================================================= */
+  var rt = null;
+  function onResize() { clearTimeout(rt); rt = setTimeout(render, 150); }
+  window.addEventListener('resize', onResize, false);
+  window.addEventListener('orientationchange', onResize, false);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); }, false);
+  window.addEventListener('pageshow', function () { render(); }, false);
+  setInterval(tick, 20000);
+  render();
+})();
+</script>
+</body>
+</html>
