@@ -1488,7 +1488,12 @@ input[type=range]{width:100%;margin:6px 0 10px;}
       '<div class="small" id="sStore"></div>' +
       '<div class="btns"><button id="sPics">Manage pictures</button><button id="sExport">Save a backup file</button>' +
       '<span class="filebtn"><button>Load a backup file</button><input type="file" id="sImport" accept=".json,application/json,text/plain"></span></div>' +
-      '<div class="small">Backups need iOS 13 or later (or a computer browser). Everything is stored only on this device.</div>' +
+      '<div class="small">Backup files need iOS 13 or later (or a computer browser). Everything is stored only on this device.</div>' +
+      '<h3>Move events by copy &amp; paste</h3>' +
+      '<div class="small">Works on this iPad. Copies every activity, time and setting as text, without the pictures.</div>' +
+      '<div class="btns"><button id="sCopyEv">Show events as text</button><button id="sPasteEv">Paste events to restore</button></div>' +
+      '<div id="evBox" style="display:none"><textarea id="evText" style="width:100%;height:220px;font-size:13px"></textarea>' +
+      '<div class="btns" id="evBtns"></div></div>' +
       '<div class="btns"><button class="pri" id="sDone">Done</button></div>';
 
     $('sLat').value = settings.lat; $('sLon').value = settings.lon;
@@ -1543,6 +1548,26 @@ input[type=range]{width:100%;margin:6px 0 10px;}
       $('picker').style.display = 'block';
     };
     $('sExport').onclick = exportBackup;
+    $('sCopyEv').onclick = function () {
+      var ta = $('evText');
+      ta.value = JSON.stringify({ app: 'our-week', v: 3, textOnly: true, settings: settings, events: events, picIds: [], picMeta: {} });
+      $('evBox').style.display = 'block';
+      $('evBtns').innerHTML = '<button id="evSel">Select all</button>';
+      $('evSel').onclick = function () { ta.focus(); ta.setSelectionRange(0, ta.value.length); };
+      ta.scrollIntoView();
+    };
+    $('sPasteEv').onclick = function () {
+      var ta = $('evText');
+      ta.value = '';
+      ta.placeholder = 'Paste the events text here, then tap Restore';
+      $('evBox').style.display = 'block';
+      $('evBtns').innerHTML = '<button class="pri" id="evRestore">Restore</button>';
+      $('evRestore').onclick = function () {
+        var t = ta.value, a = t.indexOf('{'), b = t.lastIndexOf('}');
+        importBackup(a >= 0 && b > a ? t.slice(a, b + 1) : t);
+      };
+      ta.focus();
+    };
     $('sImport').onchange = function () {
       var f = this.files && this.files[0]; if (!f) return;
       var r = new FileReader();
@@ -1580,9 +1605,13 @@ input[type=range]{width:100%;margin:6px 0 10px;}
     var data;
     try { data = JSON.parse(text); } catch (e) { alert('That file isn\'t a backup from this calendar.'); return; }
     if (!data || data.app !== 'our-week') { alert('That file isn\'t a backup from this calendar.'); return; }
-    if (!confirm('Replace everything on this device with the backup?')) return;
-    for (var i = picIds.length - 1; i >= 0; i--) deletePic(picIds[i]);
-    picIds = []; picCache = {}; fullCache = {};
+    var textOnly = !!data.textOnly;
+    if (!confirm(textOnly ? 'Replace all the activities on this device with the ones you pasted?\n\nPictures already on this device are kept.'
+                          : 'Replace everything on this device with the backup?')) return;
+    if (!textOnly) {
+      for (var i = picIds.length - 1; i >= 0; i--) deletePic(picIds[i]);
+      picIds = []; picCache = {}; fullCache = {};
+    }
     var meta = data.picMeta || {};
     var ids = data.picIds || [];
     busy(true, 'Loading backup\u2026');
