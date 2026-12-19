@@ -76,6 +76,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;position:fix
 #lockBtn{position:absolute;right:4px;bottom:4px;width:34px;height:34px;border-radius:17px;background:rgba(255,255,255,.12);
   color:rgba(255,255,255,.5);font-size:18px;line-height:34px;text-align:center;z-index:20;cursor:pointer;}
 #lockBtn.holding{background:rgba(255,213,74,.8);color:#000;}
+#listBtn{position:absolute;left:4px;bottom:4px;height:34px;padding:0 12px;border-radius:17px;background:rgba(255,255,255,.12);
+  color:rgba(255,255,255,.6);font-size:15px;line-height:34px;text-align:center;z-index:14;cursor:pointer;}
 #hint{position:absolute;right:44px;bottom:8px;color:#fff;background:rgba(0,0,0,.6);border-radius:8px;padding:4px 8px;font-size:13px;display:none;z-index:20;}
 #editBar{position:absolute;left:0;right:0;bottom:0;height:54px;background:#20263f;border-top:1px solid #39415f;display:none;z-index:15;
   color:#fff;padding:8px;white-space:nowrap;overflow:hidden;}
@@ -166,6 +168,7 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   <div id="arrowBack" class="warrow"></div>
   <div id="empty">No pictures yet.<br><br><b>Press and hold</b> the &#9998; button in the bottom corner to start adding activities.</div>
   <div id="lockBtn">&#9998;</div>
+  <div id="listBtn">&#9745; Checklist</div>
   <div id="hint">Hold to edit</div>
   <div id="editBar">
     <button id="prevWk">&#9664;</button><button id="thisWk">This week</button><button id="nextWk">&#9654;</button>
@@ -998,6 +1001,15 @@ input[type=range]{width:100%;margin:6px 0 10px;}
   setInterval(function () {
     if (ready && kidNav && !editing && weekOffset !== 0 && Date.now() - lastTouch > 60000) { weekOffset = 0; kidNav = false; render(); }
   }, 5000);
+  /* Back to the checklist page: the button, and on its own after 5 idle minutes
+     (only when this page was opened from the checklist's Week button). */
+  function goChecklist() { location.href = '../checklist/'; }
+  $('listBtn').onclick = function () { if (!editing) goChecklist(); };
+  if (/[?&]from=checklist/.test(location.search)) {
+    setInterval(function () {
+      if (ready && !editing && Date.now() - lastTouch > 300000) goChecklist();
+    }, 15000);
+  }
 
   /* =========================================================
      Talking + big picture view (for the kids)
